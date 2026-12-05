@@ -65,11 +65,22 @@ Two structural issues shaped the rest of the analysis:
 
 ## 6. Analytical Approach
 
-1. **Audit** the dataset (missing values, duplicates, identifier mapping, concentration sanity checks, drug and cancer-type coverage).
-2. **Profile** the four response metrics: descriptive statistics, histograms, and IQR-based outlier detection. Outliers were inspected, not removed.
-3. **Test IC50 extrapolation** by converting `LN_IC50` back to IC50 (`exp`) and comparing it with each row's `MIN_CONC` and `MAX_CONC`.
-4. **Quantify relationships** between metrics with Pearson and Spearman correlations, pooled across all data and within five high-coverage drugs (MG-132, Palbociclib, MK-2206, PD0325901, Staurosporine).
-5. **Compare cancer types** for five drugs chosen by combining their rank in cell-line coverage with their rank in `LN_IC50` standard deviation. Only cancer type–drug groups with at least 10 cell lines were kept (165 of 210 groups, 33 cancer types).
+The analysis followed these steps:
+
+1. **Data selection and quality assessment:** The GDSC2 dataset was examined for missing values, duplicate records, identifier consistency, drug-screen coverage, and cancer-type distribution.
+
+2. **Drug selection:** Five compounds were selected from 295 drug screens based on two criteria: cell-line coverage and variability in `LN_IC50`, measured using standard deviation and interquartile range (IQR). The selected compounds were PD0325901, Trametinib, Navitoclax, Gemcitabine, and Dasatinib.
+
+3. **Cancer-type selection:** Cancer types were included only if at least 30 cell lines had been tested with each of the five selected drugs. This resulted in ten cancer types and 477 cell lines, of which 469 had data for all five drugs.
+
+4. **Relative drug sensitivity:** For each cancer type–drug combination, relative sensitivity was calculated as the difference between the median `LN_IC50` of that cancer type and the median `LN_IC50` across all analyzed cell lines for the same drug. Negative values indicated greater relative sensitivity, whereas positive values indicated lower relative sensitivity.
+
+5. **Statistical testing:** Differences among cancer types were assessed separately for each drug using the Kruskal–Wallis test. Each cancer type was subsequently compared with all remaining cancer types using one-versus-rest Mann–Whitney U tests, resulting in 50 comparisons (10 cancer types × 5 drugs).
+
+6. **Multiple-testing correction and effect sizes:** All p-values were adjusted simultaneously using the Benjamini–Hochberg false discovery rate (FDR) procedure. Effect sizes were evaluated using rank-biserial correlation (r).
+
+7. **Robustness assessment:** Area under the dose-response curve (AUC) was used as an alternative drug response measure to examine whether the observed patterns were consistent across response metrics.
+   
 
 ## 7. Key Findings
 
@@ -105,30 +116,23 @@ Converting `LN_IC50` back to IC50 and comparing it with the tested range shows a
 
 These are correlations between two metrics derived from the same dose-response curve. They say the metrics agree, not that one drives the other.
 
-### 7.4 Drug response differs strongly by cancer type, and in a compound-specific way
+### 7.4 Drug sensitivity varies across cancer types and is compound-specific
 
-The five drugs were selected for broad coverage (960–968 cell lines each, spanning all 42 cancer types) and heterogeneous response. Their overall `LN_IC50` profiles differ:
+Drug sensitivity patterns differed substantially across the ten cancer types and five selected compounds.
 
-| Drug (`DRUG_ID`) | Cell lines | Median `LN_IC50` | SD of `LN_IC50` |
-|---|---|---|---|
-| Navitoclax (1011) | 967 | 2.10 | 2.00 |
-| PD0325901 (1060) | 968 | 1.68 | 2.14 |
-| Dasatinib (1079) | 962 | 1.55 | 2.32 |
-| Trametinib (1372) | 966 | 0.54 | 2.26 |
-| Gemcitabine (1190) | 960 | −1.06 | 3.01 |
+- **Melanoma:** Showed particularly high relative sensitivity to the two MEK inhibitors, PD0325901 and Trametinib, with relative median `LN_IC50` differences of −2.4 and −3.6, respectively (rank-biserial r = −0.76 and −0.77; FDR q less than 0.0001). In contrast, melanoma showed lower relative sensitivity to Dasatinib (r = 0.41) and Navitoclax (r = 0.36).
 
-Mean `LN_IC50` by cancer type (groups with ≥10 cell lines; *n* = cell lines in the group):
+- **B-cell non-Hodgkin lymphoma:** Exhibited marked relative sensitivity to Gemcitabine (relative median `LN_IC50` = −4.8; r = −0.85; q less than 0.0001).
 
-- **Gemcitabine:** lowest in B-Cell Non-Hodgkin's Lymphoma (−4.37, *n* = 37), B-Lymphoblastic Leukemia (−4.21, *n* = 20), Acute Myeloid Leukemia (−3.84, *n* = 28) and Ewing's Sarcoma (−3.76, *n* = 22); highest in Endometrial Carcinoma (2.98, *n* = 10) and Breast Carcinoma (2.14, *n* = 51).
-- **PD0325901 and Trametinib** show a similar pattern: both are lowest in Melanoma (−1.98 and −3.24, *n* = 54) and high in Ewing's Sarcoma (3.37 and 2.49) and Small Cell Lung Carcinoma (3.16 and 2.32). Both are MEK-pathway inhibitors, which may explain the resemblance, but the notebook does not test this.
-- **Navitoclax** behaves differently: lowest in T-Lymphoblastic Leukemia (−1.52, *n* = 18), B-Lymphoblastic Leukemia (−0.74) and Acute Myeloid Leukemia (−0.72); highest in Mesothelioma (3.39, *n* = 21), Esophageal Squamous Cell Carcinoma (3.32, *n* = 26) and Other Sarcomas (3.16, *n* = 15).
-- **Dasatinib:** the single most extreme cell in the analysis is Chronic Myelogenous Leukemia (−6.57), but this group has only **10 cell lines**. The highest value is in Small Cell Lung Carcinoma (3.36, *n* = 58).
+- **Small cell lung carcinoma:** Showed lower sensitivity to the two MEK inhibitors (r = 0.57–0.67), but relatively high sensitivity to Navitoclax (relative median `LN_IC50` = −0.8; r = −0.60).
 
-Cross-drug patterns:
+- **Breast carcinoma:** Showed significantly lower sensitivity to PD0325901, Trametinib, and Gemcitabine (r = 0.41–0.50), with the largest difference observed for Gemcitabine (relative median `LN_IC50` = 2.7).
 
-- **Sensitivity is compound-specific, not a property of the cancer type alone.** Melanoma is the most sensitive group for the two MEK-pathway inhibitors, yet it is among the more resistant groups for Dasatinib (2.95) and Navitoclax (2.89). Ewing's Sarcoma is among the most sensitive groups for Gemcitabine but among the most resistant for PD0325901, Trametinib and Dasatinib.
-- **Haematological cancer types** (especially Acute Myeloid Leukemia) tend to sit on the sensitive side for four of the five drugs, the exception being Dasatinib (0.89).
-- **Breast Carcinoma** has comparatively high mean `LN_IC50` for all five drugs (1.62–2.79).
+**Statistical significance and effect sizes:** Of the 50 cancer type–drug comparisons, 23 met both predefined criteria: statistical significance after Benjamini–Hochberg FDR correction (q less than 0.05) and a meaningful effect size (absolute rank-biserial correlation at least 0.30).
+
+**Consistency across response metrics:** Effect sizes derived from AUC and `LN_IC50` showed a strong rank correlation (Spearman's ρ = 0.97). Furthermore, 19 of the 23 comparisons meeting both criteria were also statistically significant using AUC, with consistent directions of effect.
+
+**Key observation:** Drug sensitivity is compound-specific. A cancer type showing high sensitivity to one drug does not necessarily show the same response to another, even when the compounds share a therapeutic target or pathway.
 
 ## 8. Selected Visualizations
 
@@ -166,32 +170,47 @@ Each observation counted here is a fitted IC50 above the highest concentration t
 
 **Takeaway:** the whole-dataset heatmap's negative `RMSE` correlations (−0.43 with `LN_IC50`) are an average over very different drug-level behaviours. Curve-fit error cannot be assumed to track sensitivity in the same way for every compound. The five drugs here were selected for high coverage, so they illustrate the inconsistency rather than estimate how common each pattern is.
 
-### 8.5 Drug response varies across cancer types, and differently for each drug
+### 8.5 Drug sensitivity differs across cancer types and is compound-specific
 
-![Heatmap of mean LN_IC50 for Dasatinib, Gemcitabine, Navitoclax, PD0325901 and Trametinib across 33 cancer types](images/drugresponse_cancertypes.png)
+![Heatmap of relative median LN_IC50 across 10 cancer types and five selected drugs](images/mainoutput.png)
 
-Each cell is the mean `LN_IC50` of one cancer type for one drug (green = lower = relatively more sensitive; orange = higher = relatively less sensitive). Only groups with at least 10 cell lines are shown. The strongest structure is in individual columns: Gemcitabine's green band across haematological types and Ewing's Sarcoma, the PD0325901 and Trametinib co-sensitivity in Melanoma, Navitoclax's high values in several solid tumours, and the Dasatinib cell for Chronic Myelogenous Leukemia (−6.57, *n* = 10).
+This analysis compares the relative drug sensitivity of ten cancer types across five selected compounds: PD0325901, Trametinib, Navitoclax, Gemcitabine and Dasatinib. Cancer types were included only when at least 30 cell lines had been tested with each of the five drugs. The resulting analysis covered 477 cell lines, with 469 having data for all five compounds.
 
-**Takeaway:** response is jointly determined by drug and cancer type, so no cancer type is simply "sensitive" or "resistant". Compare values within a column, not across columns: the drugs were tested over different concentration ranges and, as shown in 7.1, many high `LN_IC50` values are extrapolated, so absolute differences between drugs are not directly comparable.
+Relative sensitivity was calculated as the difference between the median LN_IC50 of each cancer type and the overall median LN_IC50 for the corresponding drug. Negative values indicate greater sensitivity, while positive values indicate lower sensitivity relative to the overall cell-line population.
 
-> **Notes on figures not shown.** `distributions.png` is not used because the exported file contains only the `Z_SCORE` histogram; the distribution shapes of all four metrics are shown more completely in 8.1. `IC50vsAUC_scatterplot.png` is heavily overplotted and is superseded by the drug-resolved view in 8.3. `heatmapcorr_drugresponse.png` contains only four numbers that are reported in the text in 7.3. `selecteddrugs_correlation.png` repeats the information in 8.3. `selectedrugs_IC50distributions.png` is summarised by the table in 7.4. `drugvscelline.png` is a coverage bar chart whose information is stated in Section 5.
+The results revealed distinct drug-specific patterns. Melanoma showed particularly high sensitivity to the two MEK inhibitors, PD0325901 and Trametinib, whereas B-cell non-Hodgkin lymphoma was notably sensitive to Gemcitabine. In contrast, melanoma showed lower sensitivity to Dasatinib and Navitoclax, highlighting that sensitivity to one compound does not necessarily predict sensitivity to another.
+
+Statistical significance was assessed using the Kruskal–Wallis test and one-versus-rest Mann–Whitney U tests, with Benjamini–Hochberg FDR correction. Effect sizes were evaluated using rank-biserial correlation. Overall, 23 of the 50 cancer type–drug comparisons met both the statistical significance and predefined effect-size criteria.
+
+**Takeaway:** Drug sensitivity is compound-specific rather than an inherent property of a cancer type. Evaluating individual cancer type–drug combinations provides a more informative picture of in-vitro drug response than assigning a general sensitivity or resistance label to an entire cancer type.
 
 ## 9. Limitations
 
-- **In vitro, not clinical.** Cell-line responses do not establish how a drug performs in patients. "Sensitive" and "resistant" here mean relative `LN_IC50` within this dataset.
-- **Uneven coverage.** Cancer types range from 4 to 88 cell line models, and not every cell line was tested with every drug.
-- **Small groups.** Even after requiring at least 10 cell lines, several cancer-type groups are small. Extreme values, such as Dasatinib in Chronic Myelogenous Leukemia (*n* = 10), may not be stable. The 45 of 210 drug–cancer type groups with fewer than 10 cell lines were excluded from the comparison.
-- **Extrapolated IC50 values.** 71.81% of fitted IC50 values exceed the maximum tested concentration. The extrapolation rate was not calculated per cancer type or for the five selected drugs, so the reliability of individual cancer-type means is untested.
-- **Descriptive comparisons only.** Cancer-type rankings use mean `LN_IC50`; no significance tests, effect sizes or corrections for multiple comparisons were performed.
-- **Correlation is not causation.** Metrics derived from the same curve are expected to agree, and the drug-level correlations come from five high-coverage drugs, not a random sample.
-- **No molecular data.** The analysis cannot explain *why* cancer types differ; any biological explanation would require genomic or expression data.
-- **Annotation gaps.** 11.22% of rows lack a putative target, and `Unclassified` is the most common pathway label (24,979 rows), which limits target- or pathway-level interpretation.
+- **In vitro, not clinical:** The analysis is based on cancer cell-line models. Observed drug sensitivity patterns cannot be directly extrapolated to clinical treatment effectiveness or patient outcomes.
+
+- **Restricted cancer-type selection:** Only ten cancer types meeting the minimum coverage criterion of at least 30 cell lines for each of the five selected drugs were included. Therefore, the findings do not represent all cancer types available in GDSC2.
+
+- **Unequal sample sizes:** Although all included cancer types met the minimum coverage requirement, the number of cell lines was not identical across cancer types and drug screens. Differences in sample size may affect the stability and precision of the estimates.
+
+- **One-versus-rest comparisons:** Each cancer type was compared with the pooled group of all remaining cancer types rather than with every other cancer type individually. Therefore, the results identify relative differences against the combined reference group, not specific pairwise differences.
+
+- **Exploratory drug selection:** The five compounds were selected based on cell-line coverage and variability in `LN_IC50`. The findings therefore reflect the selected compounds and should not be generalized to all anticancer drugs.
+
+- **Response metric limitations:** `LN_IC50` is a fitted measure, and some estimated IC50 values may lie outside the tested concentration range. This can limit the precision of sensitivity estimates, particularly for weakly responding cell lines.
+
+- **Alternative response measure:** AUC was used to assess the consistency of the findings. Although the results showed strong agreement in effect-size rankings, the two metrics are derived from the same dose-response experiments and are not independent biological validations.
+
+- **No molecular data integration:** This analysis focuses on differences in drug response across cancer types and does not investigate the underlying genomic or transcriptomic mechanisms. Integrating gene expression and other molecular features will be necessary to identify potential biomarkers and explain the observed differences.
 
 ## 10. Conclusion
 
-The GDSC2 dataset is structurally clean (no duplicate measurements, consistent identifiers, no impossible values) but must be handled with care. Drug names do not uniquely identify screens, coverage is uneven, and most fitted IC50 values lie beyond the tested concentration range. The response metrics agree with each other in broad terms, yet their relationships are drug-specific, so pooled correlations can mislead and `Z_SCORE` and `RMSE` need drug-aware interpretation. Across five well-covered drugs, in-vitro sensitivity varies widely between cancer types and in a compound-specific way, with several patterns worth follow-up (MEK-pathway inhibitors in Melanoma, Gemcitabine in haematological cancer types, Dasatinib in Chronic Myelogenous Leukemia).
+This exploratory analysis of GDSC2 data demonstrates substantial variation in in-vitro drug sensitivity across cancer types and selected anticancer compounds. The findings indicate that drug response is compound-specific rather than an inherent property of a cancer type. For example, melanoma showed marked sensitivity to the two MEK inhibitors, PD0325901 and Trametinib, but lower sensitivity to Dasatinib and Navitoclax. Similarly, B-cell non-Hodgkin lymphoma showed pronounced sensitivity to Gemcitabine, highlighting the importance of evaluating individual cancer type–drug combinations.
 
-The natural next step is to combine these response data with genomic or expression features and apply formal statistical testing, to move from describing differences in sensitivity to investigating their molecular basis.
+Statistical testing identified 23 comparisons with both significant FDR-adjusted results and meaningful effect sizes. The strong agreement between effect-size rankings based on `LN_IC50` and AUC further supported the consistency of many observed patterns across alternative drug response measures.
+
+Although these findings are limited to in-vitro cell-line models and cannot establish clinical treatment outcomes, they provide a useful basis for further pharmacogenomic investigation.
+
+A natural next step is to integrate drug response profiles with gene expression and other molecular characteristics to investigate the molecular mechanisms underlying differential drug sensitivity, identify potential predictive biomarkers, and support research in precision medicine and personalized cancer treatment.
 
 ---
 
